@@ -1,5 +1,6 @@
 import os
 import pathlib
+import tempfile
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
@@ -9,6 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 TEST_DB_PATH = pathlib.Path(__file__).parent.parent / "test_kernellens.db"
 TEST_DB_URL = f"sqlite+aiosqlite:///{TEST_DB_PATH.as_posix()}"
 os.environ["DATABASE_URL"] = TEST_DB_URL
+# Cold-start training during tests must never replace the checked-in model.
+_test_models = tempfile.TemporaryDirectory(prefix="kernellens-models-")
+os.environ["MODEL_STORAGE_DIR"] = _test_models.name
 
 from backend.app.core.database import Base, engine, AsyncSessionLocal, get_db, init_db
 import backend.app.models.entities  # noqa: F401 - ensure all tables are registered
@@ -50,7 +54,8 @@ async def async_client(db_session):
 
 @pytest.fixture(autouse=True)
 def reset_ml_state():
-    from backend.app.pipeline.anomaly_filter import _ml_filter
+    from backend.app.pipeline.anomaly_filter import get_ml_filter
+    _ml_filter = get_ml_filter()
     _ml_filter.pipeline.feature_extractor.reset_streaming_state()
     yield
     _ml_filter.pipeline.feature_extractor.reset_streaming_state()

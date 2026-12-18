@@ -1,4 +1,5 @@
 import os
+from threading import Lock
 import uuid
 import logging
 from typing import List, Tuple, Optional
@@ -143,7 +144,20 @@ class MLAnomalyFilter:
 
 
 # Global singleton instances
-_ml_filter = MLAnomalyFilter()
+_ml_filter: Optional[MLAnomalyFilter] = None
+_model_lock = Lock()
+
+
+def get_ml_filter() -> MLAnomalyFilter:
+    """Allow training and evaluation to import the parser before a model exists."""
+    global _ml_filter
+    with _model_lock:
+        if _ml_filter is None:
+            _ml_filter = MLAnomalyFilter()
+        return _ml_filter
+
+
+
 _legacy_rule_filter = RuleBasedAnomalyFilterScaffold()
 
 
@@ -152,7 +166,7 @@ def score_anomaly(event: LogEventModel, update_state: bool = True) -> AnomalySco
     Core operation: score_anomaly(event) -> AnomalyScore
     Swapped in with the Real Trained Supervised ML Classifier per Section 3.2.1.
     """
-    return _ml_filter.score_anomaly(event, update_state=update_state)
+    return get_ml_filter().score_anomaly(event, update_state=update_state)
 
 
 def score_anomaly_rule_based(event: LogEventModel) -> AnomalyScoreModel:
@@ -168,7 +182,7 @@ def filter_anomalies(
     """
     Filters events using the trained ML classifier.
     """
-    return _ml_filter.filter_anomalies(events, threshold=threshold)
+    return get_ml_filter().filter_anomalies(events, threshold=threshold)
 
 
 async def persist_anomaly_scores(
