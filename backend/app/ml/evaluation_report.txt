@@ -1,13 +1,13 @@
 # Anomaly Classifier Evaluation Report
 
-This evaluation utilizes a **chronological train/test split** (80/20) on the Loghub benchmark dataset and Linux Kernel Failures, adhering to Le & Zhang's caution against optimistic evaluation in log analysis. By disabling shuffling, we ensure the evaluation reflects the real-world streaming nature of logs, where the model must generalize to unseen future log sequences.
+Evaluated with scikit-learn 1.9.1. The first 68 records train the classifier. The final 17 records contain 17 anomalies and 0 normal events. This split follows file order across datasets and does not establish future performance.
 
 ## Performance Metrics
-- **Accuracy**: 0.7647
+- **Accuracy**: 0.6471
 - **Precision**: 1.0000
-- **Recall**: 0.7647
-- **F1-Score**: 0.8667
-- **ROC AUC**: 1.0000
+- **Recall**: 0.6471
+- **F1-Score**: 0.7857
+- **ROC AUC**: undefined (one class in holdout)
 
-## Domain Adaptation Note
-Currently, the pipeline establishes a strong baseline across combined datasets (BGL, HDFS, Linux). A future domain-adaptation fine-tuning pass would use these metrics as the baseline "before" numbers to demonstrate performance improvements on domain-specific subsets (e.g., exclusively Linux).
+## Interpretation
+The holdout has no class contrast. ROC AUC cannot be calculated. Precision and accuracy here do not establish the false-positive rate. Evaluate on a separate sample containing both normal and anomalous events before comparing detectors.

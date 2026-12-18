@@ -35,7 +35,7 @@ class AnomalyClassifierPipeline:
         )
         self.feature_extractor = feature_extractor or LogFeatureExtractor(max_tfidf_features=128)
         self.version_tag = version_tag
-        self.metrics: Dict[str, float] = {}
+        self.metrics: Dict[str, Optional[float]] = {}
         self.trained_at: Optional[datetime] = None
 
     def train(
@@ -44,7 +44,7 @@ class AnomalyClassifierPipeline:
         train_labels: List[int],
         val_events: Optional[List[Dict[str, Any]]] = None,
         val_labels: Optional[List[int]] = None,
-    ) -> Dict[str, float]:
+    ) -> Dict[str, Optional[float]]:
         """
         Train the feature extractor and supervised classifier on labeled data.
         """
@@ -52,8 +52,12 @@ class AnomalyClassifierPipeline:
         self.model.fit(X_train, train_labels)
         self.trained_at = datetime.now(timezone.utc)
 
-        eval_events = val_events or train_events
-        eval_labels = val_labels or train_labels
+        if (val_events is None) != (val_labels is None):
+            raise ValueError("Provide validation events and labels together")
+        eval_events = train_events if val_events is None else val_events
+        eval_labels = train_labels if val_labels is None else val_labels
+        if not len(eval_labels) or len(eval_events) != len(eval_labels):
+            raise ValueError("Evaluation requires aligned, nonempty events and labels")
 
         X_eval = self.feature_extractor.transform(eval_events, update_state=False)
         preds = self.model.predict(X_eval)
@@ -64,7 +68,7 @@ class AnomalyClassifierPipeline:
             "precision": float(precision_score(eval_labels, preds, zero_division=0)),
             "recall": float(recall_score(eval_labels, preds, zero_division=0)),
             "f1": float(f1_score(eval_labels, preds, zero_division=0)),
-            "roc_auc": float(roc_auc_score(eval_labels, probs)) if len(set(eval_labels)) > 1 else 1.0,
+            "roc_auc": float(roc_auc_score(eval_labels, probs)) if len(set(eval_labels)) > 1 else None,
             "training_samples": len(train_labels),
         }
         return self.metrics
